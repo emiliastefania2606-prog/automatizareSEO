@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <title>Abonare Știri Libertatea</title>
+    <style>
+        body { font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background-color: #f4f7f6; }
+        .card { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 320px; text-align: center; }
+        h2 { color: #e53935; }
+        input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background-color: #e53935; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; }
+        button:hover { background-color: #c62828; }
+        #status { margin-top: 15px; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Abonează-te!</h2>
+    <p>Alege subiectele preferate:</p>
+    <input type="email" id="email" placeholder="Email-ul tău" required>
+    <input type="text" id="preferinte" placeholder="Interese (ex: sport, vremea)" required>
+    <button onclick="trimite()">Trimite</button>
+    <div id="status"></div>
+</div>
+
+<script>
+    async function trimite() {
+        const email = document.getElementById('email').value;
+        const preferinte = document.getElementById('preferinte').value;
+        const status = document.getElementById('status');
+
+        // URL-ul tău de producție din n8n
+        const webhookUrl = 'https://mihaiconstantin.app.n8n.cloud/webhook/abonare';
+
+        status.innerText = "Se trimite...";
+        
+        try {
+            const response = await fetch(webhookUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email: email, preferinte: preferinte })
+            });
+
+            if (response.ok) {
+                status.style.color = "green";
+                status.innerText = "Succes! Datele au fost salvate în Google Sheets.";
+            } else {
+                status.style.color = "red";
+                status.innerText = "Eroare! Verifică dacă Workflow-ul este ACTIVE.";
+            }
+        } catch (error) {
+            status.style.color = "red";
+            status.innerText = "Nu am putut comunica cu n8n.";
+        }
+    }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,169 @@
+{
+  "name": "Libertatea Automation Gmail",
+  "nodes": [
+    {
+      "parameters": {
+        "triggerTimes": {
+          "item": [
+            {
+              "hour": 1
+            }
+          ]
+        }
+      },
+      "id": "Cron",
+      "name": "Cron Trigger",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [
+        250,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://www.libertatea.ro/feed",
+        "allowUnauthorizedCerts": true
+      },
+      "id": "RSS",
+      "name": "RSS Feed Read",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1,
+      "position": [
+        450,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "sheetId": "",
+        "range": "Sheet1!A:B"
+      },
+      "id": "Sheets",
+      "name": "Google Sheets Read",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 2,
+      "credentials": {
+        "googleApi": ""
+      },
+      "position": [
+        450,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const articles = $items(\"RSS Feed Read\", 0, $items().length);\nconst users = $items(\"Google Sheets Read\", 0);\n\nconst matches = [];\n\nfor (const article of articles) {\n  const title = article.json.title.toLowerCase();\n  const description = (article.json.contentSnippet || \"\").toLowerCase();\n\n  for (const u of users) {\n    const prefs = u.json.preferinte\n      .toLowerCase()\n      .split(',')\n      .map(x => x.trim());\n\n    for (const pref of prefs) {\n      if (title.includes(pref) || description.includes(pref)) {\n        matches.push({\n          json: {\n            email: u.json.email,\n            preference: pref,\n            title: article.json.title,\n            link: article.json.link,\n            description: article.json.contentSnippet,\n            pubDate: article.json.pubDate\n          }\n        });\n      }\n    }\n  }\n}\n\nreturn matches;"
+      },
+      "id": "Match",
+      "name": "Match Articles",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        700,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{new Date($json[\"pubDate\"]).getTime()}}",
+              "operation": "larger",
+              "value2": "={{Date.now() - 24*60*60*1000}}"
+            }
+          ]
+        }
+      },
+      "id": "IF",
+      "name": "Is new article?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        950,
+        350
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "options": {},
+        "toList": "={{$json[\"email\"]}}",
+        "subject": "Știre nouă pentru tine: {{$json[\"preference\"]}}",
+        "message": "Salut! 👋\n\nAm găsit o știre nouă pentru tine pe tema \"{{$json[\"preference\"]}}\":\n\nTitlu: {{$json[\"title\"]}}\n\nLink: {{$json[\"link\"]}}\n\nO zi frumoasă!\n"
+      },
+      "id": "Gmail",
+      "name": "Gmail Send Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 1,
+      "credentials": {
+        "gmailOAuth2": ""
+      },
+      "position": [
+        1200,
+        350
+      ]
+    }
+  ],
+  "connections": {
+    "Cron Trigger": {
+      "main": [
+        [
+          {
+            "node": "RSS Feed Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS Feed Read": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets Read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets Read": {
+      "main": [
+        [
+          {
+            "node": "Match Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Match Articles": {
+      "main": [
+        [
+          {
+            "node": "Is new article?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is new article?": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Gmail Send Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
